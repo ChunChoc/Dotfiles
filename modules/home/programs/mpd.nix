@@ -92,6 +92,106 @@ let
       chmod +x "$out/bin/rmpc"
     '';
   };
+
+  audioTypes = [
+    "audio/aac"
+    "audio/flac"
+    "audio/matroska"
+    "audio/mp4"
+    "audio/mpeg"
+    "audio/ogg"
+    "audio/vnd.wave"
+    "audio/webm"
+    "audio/x-aiff"
+    "audio/x-ape"
+    "audio/x-flac+ogg"
+    "audio/x-m4a"
+    "audio/x-ms-wma"
+    "audio/x-opus+ogg"
+    "audio/x-vorbis+ogg"
+    "audio/x-wav"
+    "audio/x-wavpack"
+  ];
+
+  rmpcOpen = pkgs.writeShellScript "rmpc-open" ''
+    if [ "$#" -gt 0 ]; then
+      if ! ${lib.getExe pkgs.python3} - ${rmpc}/bin/rmpc ${lib.escapeShellArg config.services.mpd.musicDirectory} "$@" <<'PY'
+    import os
+    import socket
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    rmpc, library, *files = sys.argv[1:]
+    socket_path = Path(os.environ["XDG_RUNTIME_DIR"]) / "mpd/socket"
+
+    def queue_files(stream):
+        def command(name, argument):
+            if any(char in argument for char in "\r\n"):
+                raise ValueError("MPD no admite nombres de archivo con saltos de línea")
+            quoted = argument.replace("\\", "\\\\").replace('"', '\\"')
+            stream.write(f'{name} "{quoted}"\n'.encode())
+            stream.flush()
+            result = {}
+            for line in stream:
+                if line == b"OK\n":
+                    return result
+                if line.startswith(b"ACK "):
+                    raise RuntimeError(line.decode().strip())
+                key, _, value = line.decode().strip().partition(": ")
+                result[key] = value
+            raise ConnectionError("MPD cerró la conexión")
+
+        def add_file(filename):
+            path = Path(os.path.abspath(filename))
+            try:
+                return command("addid", str(path))["Id"]
+            except RuntimeError as error:
+                if not path.is_relative_to(library) or not str(error).startswith("ACK [50@"):
+                    raise
+            # MPD puede estar recién iniciado y aún no conocer un archivo nuevo.
+            subprocess.run(
+                [rmpc, "--address", str(socket_path), "update", "--wait", "--",
+                 str(path.relative_to(library))],
+                check=True,
+            )
+            return command("addid", str(path))["Id"]
+
+        first_id, *_ = [add_file(filename) for filename in files]
+        command("playid", first_id)
+
+    try:
+        # El socket local admite archivos fuera de la biblioteca sin exponerlos por TCP.
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(10)
+            connection.connect(str(socket_path))
+            with connection.makefile("rwb") as stream:
+                if not stream.readline().startswith(b"OK MPD "):
+                    raise ConnectionError("MPD no respondió al iniciar la conexión")
+                queue_files(stream)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"No se pudo abrir el audio en RMPC: {error}")
+    PY
+      then
+        read -r -p 'Pulsa Enter para cerrar. '
+        exit 1
+      fi
+    fi
+    exec ${rmpc}/bin/rmpc
+  '';
+
+  rmpcDesktop = pkgs.makeDesktopItem {
+    name = "rmpc";
+    desktopName = "RMPC";
+    genericName = "Reproductor de música";
+    exec = "${lib.getExe config.programs.alacritty.package} -e ${rmpcOpen} %F";
+    categories = [
+      "AudioVideo"
+      "Audio"
+      "Player"
+    ];
+    mimeTypes = audioTypes;
+  };
 in
 
 {
@@ -175,6 +275,9 @@ in
     rmpc
     syncLyrics
   ];
+
+  xdg.dataFile."applications/rmpc.desktop".source = "${rmpcDesktop}/share/applications/rmpc.desktop";
+  xdg.mimeApps.defaultApplications = lib.genAttrs audioTypes (_: [ "rmpc.desktop" ]);
 
   xdg.configFile = {
     "rmpc/config.ron".source = ../dotfiles/rmpc/config.ron;
