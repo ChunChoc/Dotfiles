@@ -7,6 +7,18 @@
   ...
 }:
 
+let
+  ponytail = pkgs.runCommand "ponytail" { } ''
+    mkdir -p "$out"
+    cd ${inputs.ponytail-skill}
+    cp -r .claude-plugin .opencode commands hooks skills package.json LICENSE AGENTS.md "$out/"
+
+    # Los hooks de Claude usan el Node de Nix; OpenCode carga el plugin local.
+    chmod u+w "$out/hooks/claude-codex-hooks.json"
+    substituteInPlace "$out/hooks/claude-codex-hooks.json" \
+      --replace-fail '"command": "node ' '"command": "${lib.getExe pkgs.nodejs-slim} '
+  '';
+in
 {
   # Config de agentes AI (OpenCode + skills compartidas en la ruta compatible de Claude).
   # Los binarios (opencode, claude-code) los instala el feature development.
@@ -43,6 +55,8 @@
     };
     xdg.configFile."opencode/plugins/paste-style/tui.ts".source =
       ../dotfiles/ai/opencode/paste-style.ts;
+
+    xdg.configFile."opencode/plugins/ponytail".source = ponytail;
 
     systemd.user.paths.opencode-terminal-theme = {
       Unit.Description = "Watch DMS terminal colors for OpenCode";
@@ -114,6 +128,21 @@
         recursive = true;
         force = true;
       };
+
+      ".claude/skills/security-audit".source = pkgs.runCommand "security-audit-skill" { } ''
+        mkdir -p "$out"
+        cp -r ${inputs.cloudflare-security-audit-skill}/skills/security-audit/. "$out/"
+
+        # Ejecutar los validadores con el Node fijado por Nix, sin agregarlo al PATH.
+        chmod u+w "$out"/{validate-findings.cjs,validate-coverage-ledger.cjs,RECONNAISSANCE.md,VALIDATION-AND-REPORTING.md}
+        substituteInPlace "$out/validate-findings.cjs" "$out/validate-coverage-ledger.cjs" \
+          --replace-fail '#!/usr/bin/env node' '#!${lib.getExe pkgs.nodejs-slim}'
+        substituteInPlace "$out/RECONNAISSANCE.md" "$out/VALIDATION-AND-REPORTING.md" \
+          --replace-fail 'node <skill-dir>/' '<skill-dir>/'
+      '';
+
+      # Un directorio de skills con .claude-plugin/plugin.json se carga como plugin.
+      ".claude/skills/ponytail".source = ponytail;
     };
   };
 }

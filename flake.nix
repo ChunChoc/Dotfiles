@@ -15,6 +15,14 @@
       url = "github:anthropics/skills";
       flake = false;
     };
+    cloudflare-security-audit-skill = {
+      url = "github:cloudflare/security-audit-skill";
+      flake = false;
+    };
+    ponytail-skill = {
+      url = "github:DietrichGebert/ponytail";
+      flake = false;
+    };
     # Skills de HyperFrames (videos con HTML). Fijado a un tag: debe coincidir con
     # la versión de la CLI en pkgs/hyperframes (se verifica al evaluar).
     hyperframes = {
