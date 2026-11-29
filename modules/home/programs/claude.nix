@@ -85,11 +85,7 @@ in
         exit 1
       end
 
-      set -lx PATH ${pkgs.nodejs}/bin $PATH
-      # Mitigación de cadena de suministro: npm resuelve la última versión
-      # que existía hace 3 días, nunca una recién publicada.
-      set -lx npm_config_before (${pkgs.coreutils}/bin/date -d '3 days ago' -Iseconds)
-      exec ${pkgs.nodejs}/bin/npx -y @upstash/context7-mcp --api-key "$CONTEXT7_API_KEY"
+      exec ${lib.getExe pkgs.context7-mcp} --api-key "$CONTEXT7_API_KEY"
     '';
   };
 
