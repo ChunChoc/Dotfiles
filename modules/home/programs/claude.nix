@@ -1,4 +1,4 @@
-{ lib, pkgs, osConfig, ... }:
+{ config, lib, pkgs, osConfig, ... }:
 
 let
   claudePermissionDenyRules = [
@@ -114,7 +114,16 @@ in
     '';
   };
 
-  home.activation.claudeContext7Mcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  # Cargar DevTools sólo en la sesión que lo pida con claude --mcp-config.
+  home.file.".claude/chrome-devtools.mcp.json".text = builtins.toJSON {
+    mcpServers."chrome-devtools" = {
+      type = "stdio";
+      command = "${config.home.homeDirectory}/.local/bin/chrome-devtools-mcp";
+      args = [ ];
+    };
+  };
+
+  home.activation.claudeMcpServers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     claude_json="$HOME/.claude.json"
     tmp_file="$(${pkgs.coreutils}/bin/mktemp "''${TMPDIR:-/tmp}/claude-json.XXXXXX")"
 
@@ -127,41 +136,7 @@ in
         "command": $command,
         "args": []
       }
-    ' "$claude_json" > "$tmp_file"
-
-    ${pkgs.coreutils}/bin/mv "$tmp_file" "$claude_json"
-  '';
-
-  home.activation.claudeMagicMcpCleanup = lib.hm.dag.entryAfter [ "claudeContext7Mcp" ] ''
-    claude_json="$HOME/.claude.json"
-    tmp_file="$(${pkgs.coreutils}/bin/mktemp "''${TMPDIR:-/tmp}/claude-json.XXXXXX")"
-
-    if test -f "$claude_json"; then
-      ${pkgs.jq}/bin/jq 'del(.mcpServers.magic)' "$claude_json" > "$tmp_file"
-      ${pkgs.coreutils}/bin/mv "$tmp_file" "$claude_json"
-    else
-      ${pkgs.coreutils}/bin/rm -f "$tmp_file"
-    fi
-  '';
-
-  # Queda registrado global (activo por defecto en cada proyecto). Claude Code
-  # no tiene un "desactivado por defecto" declarativo: su disabledMcpServers
-  # vive en .claude.json por proyecto, así que apagarlo es a mano con /mcp en
-  # el proyecto donde estorbe. En opencode sí está apagado por defecto
-  # (enabled: false en opencode.json).
-  home.activation.claudeChromeDevToolsMcp = lib.hm.dag.entryAfter [ "claudeMagicMcpCleanup" ] ''
-    claude_json="$HOME/.claude.json"
-    tmp_file="$(${pkgs.coreutils}/bin/mktemp "''${TMPDIR:-/tmp}/claude-json.XXXXXX")"
-
-    if ! test -f "$claude_json"; then
-      printf '{}\n' > "$claude_json"
-    fi
-
-    ${pkgs.jq}/bin/jq --arg command "$HOME/.local/bin/chrome-devtools-mcp" '
-      .mcpServers["chrome-devtools"] = {
-        "command": $command,
-        "args": []
-      }
+      | del(.mcpServers.magic, .mcpServers["chrome-devtools"])
     ' "$claude_json" > "$tmp_file"
 
     ${pkgs.coreutils}/bin/mv "$tmp_file" "$claude_json"
