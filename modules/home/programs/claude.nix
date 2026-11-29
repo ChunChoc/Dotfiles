@@ -64,6 +64,7 @@ let
     "Edit(~/.local/share/keyrings/**)"
   ];
 
+  chromeDevToolsMcp = pkgs.callPackage ../../../pkgs/chrome-devtools-mcp { };
 in
 
 {
@@ -102,11 +103,7 @@ in
     text = ''
       #!${pkgs.fish}/bin/fish
 
-      set -lx PATH ${pkgs.nodejs}/bin $PATH
-      # Mitigación de cadena de suministro: npm resuelve la última versión
-      # que existía hace 3 días, nunca una recién publicada.
-      set -lx npm_config_before (${pkgs.coreutils}/bin/date -d '3 days ago' -Iseconds)
-      exec ${pkgs.nodejs}/bin/npx -y chrome-devtools-mcp@latest \
+      exec ${lib.getExe chromeDevToolsMcp} \
         --executablePath=${pkgs.brave-origin}/bin/brave-origin \
         --isolated \
         --no-usage-statistics \

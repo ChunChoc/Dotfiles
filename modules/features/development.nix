@@ -10,6 +10,17 @@ let
   opencodePackage = pkgs.callPackage ../../pkgs/opencode {
     upstream = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
   };
+
+  claudePackage = pkgs.symlinkJoin {
+    name = "claude-code-${pkgs.claude-code.version}";
+    paths = [ pkgs.claude-code ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    # Nixpkgs desactiva el autoactualizador de Claude, pero reactiva el de plugins.
+    postBuild = ''
+      wrapProgram "$out/bin/claude" --set-default FORCE_AUTOUPDATE_PLUGINS 0
+    '';
+    inherit (pkgs.claude-code) meta;
+  };
 in
 {
   config = lib.mkIf config.myFeatures.development {
@@ -31,7 +42,7 @@ in
       nixd
       vtsls
       opencodePackage
-      claude-code
+      claudePackage
       # Entornos de desarrollo por proyecto (devenv.nix): paquetes, servicios
       # (Postgres, Mailpit...) y procesos con `devenv up`, integrado con direnv.
       devenv
