@@ -89,6 +89,8 @@ in
     enable = true;
     useNautilus = false;
   };
+  programs.gpu-screen-recorder.ui.enable = true;
+
   # El servicio mantiene la interfaz cargada, oculta y sin ventanas al iniciar
   # sesión. --keep-running oculta la última ventana en vez de salir: Mod+E
   # reutiliza la instancia, sin el arranque en frío ni keepalives artificiales.

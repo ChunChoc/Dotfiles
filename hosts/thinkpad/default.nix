@@ -59,6 +59,11 @@
   # VA-API para decodificar vídeo en la GPU Intel UHD 620.
   hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
 
+  # CBF necesita leer los eventos del ratón, sin las interfaces de teclado del Razer.
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_VENDOR_ID}=="1532", ENV{ID_MODEL_ID}=="0091", ENV{ID_USB_INTERFACE_NUM}=="00", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT_KEYBOARD}!="1", RUN+="${pkgs.acl.bin}/bin/setfacl -m u:chunchoc:r -- %N"
+  '';
+
   # Enable BlueZ for the built-in Bluetooth adapter.
   hardware.bluetooth = {
     enable = true;

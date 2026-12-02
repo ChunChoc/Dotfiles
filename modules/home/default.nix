@@ -13,6 +13,7 @@
     ./programs/bat.nix
     ./programs/dms.nix
     ./programs/dms-client-themes.nix
+    ./programs/gpu-screen-recorder.nix
     ./programs/niri-session.nix
     ./programs/ai.nix
     ./programs/hyperframes.nix
