@@ -105,6 +105,8 @@ in
 
   # Ajustes para aplicaciones GNOME/GTK
   dconf.settings = {
+    "org/gnome/desktop/wm/preferences".button-layout = "appmenu:";
+
     "org/gnome/desktop/interface" = {
       icon-theme = "Papirus-Dark-Accent";
 

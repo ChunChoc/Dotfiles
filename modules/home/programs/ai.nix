@@ -24,6 +24,20 @@ in
   # Los binarios (opencode, claude-code) los instala el feature development.
   config = lib.mkIf osConfig.myFeatures.development {
     xdg.configFile."opencode/opencode.json".source = ../dotfiles/ai/opencode/opencode.json;
+
+    # Usar un servidor privado que se cierre con la interfaz.
+    home.activation.opencodeStandalone = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${pkgs.writeShellScript "opencode-standalone-default" ''
+        set -eu
+        export XDG_CONFIG_HOME="$1"
+        opencode=${osConfig.system.path}/bin/opencode
+        disabled=$("$opencode" service get disabled)
+        if [ "$disabled" = false ]; then
+          "$opencode" service set disabled true
+        fi
+      ''} ${lib.escapeShellArg config.xdg.configHome}
+    '';
+
     # cli.json pertenece a la TUI: mantenerlo editable, sin enlazarlo a la store.
     # Migrar el tema una sola vez y conservar las demás preferencias.
     home.activation.opencodeSystemTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
