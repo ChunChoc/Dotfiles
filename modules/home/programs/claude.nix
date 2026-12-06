@@ -86,7 +86,8 @@ in
         exit 1
       end
 
-      exec ${lib.getExe pkgs.context7-mcp} --api-key "$CONTEXT7_API_KEY"
+      set -lx CONTEXT7_API_KEY "$CONTEXT7_API_KEY"
+      exec ${lib.getExe pkgs.context7-mcp}
     '';
   };
 
