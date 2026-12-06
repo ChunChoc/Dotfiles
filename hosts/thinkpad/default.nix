@@ -10,7 +10,7 @@
     development = true;
     communication = true;
     office = true;
-    virtualization = true;
+    virtualization = false;
     localsend = true;
     networkLab = true;
     printing = true;
