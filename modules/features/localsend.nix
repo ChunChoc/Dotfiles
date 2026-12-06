@@ -46,7 +46,8 @@ let
         fi
       }
       check_connection
-      addresses=$(nmcli --escape no -g IP4.ADDRESS,IP6.ADDRESS device show "$iface")
+      addresses=$(nmcli --terse --mode multiline --escape no \
+        --fields IP4.ADDRESS,IP6.ADDRESS device show "$iface" | cut -d: -f2-)
       if [[ -z "$addresses" ]]; then
         echo 'La conexión elegida no tiene una dirección IP.' >&2
         exit 1
