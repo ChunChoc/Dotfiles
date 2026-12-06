@@ -26,10 +26,15 @@ let
       lib.makeBinPath [
         pkgs.coreutils
         pkgs.gawk
-        pkgs.iproute2
         pkgs.systemd
       ]
     }:$PATH
+  '';
+
+  # Los comandos y el dispatcher deben mantener el mismo bloqueo hasta aplicar el modo.
+  bloquearDns = ''
+    exec 9>/run/dns-mode.lock
+    ${pkgs.util-linux}/bin/flock -x 9
   '';
 
   # Plan B cuando dnscrypt no consigue hablar con nadie. Se usa primero el
@@ -39,10 +44,8 @@ let
   # directo a 9.9.9.9 no funcionó ahí. Quad9 queda de segunda para otras redes.
   # Se pregunta la ruta hacia 9.9.9.9 en vez de leer `default` porque con dos
   # interfaces arriba (WiFi + cable) da el gateway que de verdad se usa.
-  dnsEmergencia = pkgs.writeShellScriptBin "dns-emergencia" ''
-    set -eu
-    ${comoRoot}
-    gw=$(ip -4 route get 9.9.9.9 2>/dev/null \
+  aplicarEmergencia = ''
+    gw=$(${pkgs.iproute2}/bin/ip -4 route get 9.9.9.9 2>/dev/null \
       | awk '{ for (i = 1; i < NF; i++) if ($i == "via") { print $(i + 1); exit } }')
 
     systemctl stop dnscrypt-proxy.service
@@ -52,7 +55,13 @@ let
       echo "nameserver 9.9.9.9"
       echo "options edns0"
     } > /etc/resolv.conf
+  '';
 
+  dnsEmergencia = pkgs.writeShellScriptBin "dns-emergencia" ''
+    set -eu
+    ${comoRoot}
+    ${bloquearDns}
+    ${aplicarEmergencia}
     echo "DNS de emergencia (sin cifrar): ''${gw:-sin gateway} y 9.9.9.9"
     echo "Para volver a DNSCrypt: dns-normal"
   '';
@@ -60,8 +69,9 @@ let
   dnsNormal = pkgs.writeShellScriptBin "dns-normal" ''
     set -eu
     ${comoRoot}
-    rm -f ${marcaEmergencia}
+    ${bloquearDns}
     ${escribirResolvNormal}
+    rm -f ${marcaEmergencia}
     systemctl restart dnscrypt-proxy.service
     echo "DNS normal: 127.0.0.1 -> dnscrypt-proxy (reiniciado)"
   '';
@@ -214,6 +224,7 @@ in
     {
       type = "basic";
       source = pkgs.writeShellScript "dnscrypt-reiniciar-al-cambiar-red" ''
+        set -eu
         export PATH=${
           lib.makeBinPath [
             pkgs.coreutils
@@ -235,10 +246,11 @@ in
           *) exit 0 ;;
         esac
 
-        # En modo emergencia no se toca dnscrypt: solo se actualiza el gateway,
-        # que cambia con la red.
+        # Leer el modo bajo el bloqueo para que un evento atrasado no lo cambie.
+        ${bloquearDns}
         if [ -e ${marcaEmergencia} ]; then
-          exec ${dnsEmergencia}/bin/dns-emergencia
+          ${aplicarEmergencia}
+          exit 0
         fi
 
         # Fuera del modo emergencia, resolv.conf tiene que apuntar a dnscrypt.

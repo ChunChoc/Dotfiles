@@ -14,6 +14,7 @@ let
   dmsGreeterSourceHome = config.users.users.chunchoc.home;
   dmsGreeterSnapshotDir = "dms-greeter-snapshot";
   dmsGreeterSessionFile = "/run/${dmsGreeterSnapshotDir}/session.json";
+  dmsGreeterFallback = "${../wallpaper/nix-magenta-blue-1920x1080.png}";
   dmsGreeterCompositorConfig = pkgs.writeText "dmsgreeter-compositor-config" dmsGreeterCfg.compositor.customConfig;
   dmsGreeterStart = pkgs.writeShellScriptBin "dms-greeter-start-with-cursor" ''
     export PATH="$PATH:${
@@ -169,19 +170,21 @@ in
     # El greeter sólo muestra imágenes. Antes de que NixOS copie los fondos,
     # sustituir cada vídeo por el fotograma que genera DMS para ese mismo vídeo.
     preStart = lib.mkBefore ''
-      ${lib.getExe pkgs.python3} - ${
-        lib.escapeShellArgs [
-          dmsGreeterSourceHome
-          dmsGreeterSessionFile
-          "${../wallpaper/nix-magenta-blue-1920x1080.png}"
-        ]
-      } <<'PY'
+      if ! session=$(
+        ${pkgs.coreutils}/bin/timeout --kill-after=1s 2s ${lib.getExe pkgs.python3} - ${
+          lib.escapeShellArgs [
+            dmsGreeterSourceHome
+            dmsGreeterFallback
+          ]
+        } <<'PY'
       import hashlib
       import json
+      import os
+      import stat
       import sys
       from pathlib import Path
 
-      home, snapshot, fallback = map(Path, sys.argv[1:])
+      home, fallback = map(Path, sys.argv[1:])
       posters = home / ".cache/dms/video-wallpaper"
       video_extensions = {".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi"}
 
@@ -192,10 +195,18 @@ in
           poster = posters / (digest + ".jpg")
           return str(poster if poster.is_file() else fallback)
 
+      session = {}
+      max_session_bytes = 1024 * 1024
       try:
-          session = json.loads((home / ".local/state/dms/session.json").read_text(encoding="utf-8"))
-      except (OSError, ValueError):
-          session = {}
+          # Validar el descriptor abierto sin esperar a un escritor si es un FIFO.
+          fd = os.open(home / ".local/state/dms/session.json", os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+          with os.fdopen(fd, "rb") as source:
+              if stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                  data = source.read(max_session_bytes + 1)
+                  if len(data) <= max_session_bytes:
+                      session = json.loads(data.decode("utf-8"))
+      except (OSError, ValueError, RecursionError):
+          pass
       if not isinstance(session, dict):
           session = {}
 
@@ -210,8 +221,12 @@ in
               for monitor, wallpaper in monitors.items():
                   monitors[monitor] = wallpaper_image(wallpaper)
 
-      snapshot.write_text(json.dumps(session), encoding="utf-8")
+      print(json.dumps(session))
       PY
+      ); then
+        session=${lib.escapeShellArg (builtins.toJSON { wallpaperPath = dmsGreeterFallback; })}
+      fi
+      printf '%s\n' "$session" > ${lib.escapeShellArg dmsGreeterSessionFile}
     '';
   };
 
