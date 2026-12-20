@@ -8,6 +8,9 @@ return {
           explorer = {
             layout = { layout = { position = "right" } },
           },
+          projects = {
+            projects = { vim.fn.expand("~/Documents/Obsidian") },
+          },
         },
       },
     },

@@ -62,7 +62,7 @@
       "type": "cpu"
     },
     {
-      "format": "",
+      "format": "{vendor} {name:34}",
       "key": " gpu",
       "keyColor": "magenta",
       "type": "gpu"
