@@ -27,7 +27,7 @@ upstream.overrideAttrs (old: {
   # auto-formatelf repara el intérprete en postFixupHooks: ejecutar el binario
   # después de esos hooks, no en postFixup, para no depender de nix-ld del host.
   postInstallCheck =
-    (old.postInstallCheck or "")
+    lib.replaceStrings [ "opencode2" ] [ "opencode" ] (old.postInstallCheck or "")
     + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
       export HOME="$(mktemp -d)"
       export XDG_CONFIG_HOME="$HOME/.config"

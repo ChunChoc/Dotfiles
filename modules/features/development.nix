@@ -45,7 +45,14 @@ in
       claudePackage
       # Entornos de desarrollo por proyecto (devenv.nix): paquetes, servicios
       # (Postgres, Mailpit...) y procesos con `devenv up`, integrado con direnv.
-      devenv
+      # shortcut: usar libgit2 1.x sólo en devenv hasta que nixpkgs corrija #606560.
+      (devenv.override {
+        nixVersions = pkgs.nixVersions // {
+          nixComponents_git = pkgs.nixVersions.nixComponents_git.overrideScope (
+            _final: _prev: { inherit (pkgs) libgit2; }
+          );
+        };
+      })
     ];
   };
 }
