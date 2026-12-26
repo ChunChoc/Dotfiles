@@ -1,9 +1,4 @@
-{
-  pkgs,
-  lib,
-  config,
-  ...
-}:
+{ pkgs, ... }:
 
 let
   # Teclas muertas (el acento del layout latam) en aplicaciones GTK.
@@ -44,7 +39,11 @@ in
 
   # DMS crea sus copias editables de adw-gtk3 y actualiza los colores nativos.
   # No fijar gtk-theme ni color-scheme: esas preferencias pertenecen a DMS.
-  home.packages = [ pkgs.adw-gtk3 ];
+  home.packages = [
+    pkgs.adw-gtk3
+    pkgs.adwaita-icon-theme # Iconos de interfaz que Dux Icons no dibuja.
+    (pkgs.callPackage ../../pkgs/dux-icons { })
+  ];
 
   qt = {
     enable = true;
@@ -64,18 +63,9 @@ in
     size = 24;
   };
 
-  # Tipografía/iconos declarativos; paleta y modo claro/oscuro de DMS.
+  # Tipografía declarativa; iconos, paleta y modo claro/oscuro de DMS.
   gtk = {
     enable = true;
-    iconTheme = {
-      # Conservar los iconos existentes. Su sustitución por los iconos nativos
-      # de DMS queda pendiente; ya no se actualiza el acento por wallpaper.
-      name = "Papirus-Dark-Accent";
-      package = pkgs.catppuccin-papirus-folders.override {
-        flavor = "mocha";
-        accent = "mauve";
-      };
-    };
     # La fuente de la INTERFAZ de las apps GTK: menús, botones, etiquetas y
     # sobre todo los diálogos de abrir/guardar. Es la misma que usa DMS
     # (settings.json, "fontFamily"), así que el diálogo de guardar de Brave y la
@@ -103,13 +93,16 @@ in
     gtk4.extraCss = ''@import url("dank-colors.css");'';
   };
 
+  # programs/dms.nix inicializa estos archivos sin enlazarlos a la store:
+  # DMS escribe el nombre del tema cada vez que cambia la paleta.
+  xdg.configFile."gtk-3.0/settings.ini".enable = false;
+  xdg.configFile."gtk-4.0/settings.ini".enable = false;
+
   # Ajustes para aplicaciones GNOME/GTK
   dconf.settings = {
     "org/gnome/desktop/wm/preferences".button-layout = "appmenu:";
 
     "org/gnome/desktop/interface" = {
-      icon-theme = "Papirus-Dark-Accent";
-
       # El `font-name` NO se pone aquí: lo escribe home-manager a partir de
       # `gtk.font` de arriba, y declararlo en los dos sitios daría un conflicto
       # de claves duplicadas en dconf.
@@ -122,51 +115,4 @@ in
       monospace-font-name = "JetBrainsMono Nerd Font 11";
     };
   };
-
-  # Conservar el overlay actual de Papirus, sin cambiar los enlaces de tamaño
-  # ni el último acento elegido. La gestión de iconos con DMS queda pendiente.
-  xdg.dataFile."icons/Papirus-Dark-Accent/index.theme".text =
-    let
-      sizes = [
-        22
-        24
-        32
-        48
-        64
-      ];
-      dir = s: "${toString s}x${toString s}/places";
-    in
-    ''
-      [Icon Theme]
-      Name=Papirus-Dark-Accent
-      Comment=Papirus-Dark con las carpetas del acento del wallpaper
-      Inherits=Papirus-Dark,breeze-dark,hicolor
-      Directories=${lib.concatMapStringsSep "," dir sizes}
-    ''
-    + lib.concatMapStrings (s: ''
-
-      [${dir s}]
-      Context=Places
-      Size=${toString s}
-      Type=Fixed
-    '') sizes;
-
-  # Mantener disponibles los destinos del overlay existente hasta sustituir
-  # Papirus. Esto no ejecuta ningún generador ni cambia colores al iniciar.
-  xdg.dataFile."icons/Papirus-Dark-Accent/accents".source =
-    pkgs.runCommand "papirus-folder-accents" { }
-      ''
-        src=${config.gtk.iconTheme.package}/share/icons/Papirus
-        for accent in rosewater flamingo pink mauve red maroon peach yellow green teal sky sapphire blue lavender; do
-          for size in 22 24 32 48 64; do
-            dir="$src/''${size}x''${size}/places"
-            out_dir="$out/$accent/''${size}x''${size}/places"
-            mkdir -p "$out_dir"
-            find "$dir/" -maxdepth 1 -type l -lname '*cat-mocha-mauve*' -printf '%f\t%l\n' |
-              while IFS=$'\t' read -r name target; do
-                ln -s "$dir/''${target//cat-mocha-mauve/cat-mocha-$accent}" "$out_dir/$name"
-              done
-          done
-        done
-      '';
 }

@@ -35,6 +35,8 @@ let
     "dms/settings.json" = ../dotfiles/dms/settings.json;
     # DMS actualiza colorScheme/iconTheme sin sobrescribir fuentes ni estilo.
     "qtengine/config.json" = ../dotfiles/qtengine/config.json;
+    "gtk-3.0/settings.ini" = config.xdg.configFile."gtk-3.0/settings.ini".source;
+    "gtk-4.0/settings.ini" = config.xdg.configFile."gtk-4.0/settings.ini".source;
     "niri/dms/alttab.kdl" = ../dotfiles/niri/dms/alttab.kdl;
     "niri/dms/binds.kdl" = ../dotfiles/niri/dms/binds.kdl;
     "niri/dms/cursor.kdl" = ../dotfiles/niri/dms/cursor.kdl;
@@ -102,6 +104,20 @@ let
       fi
     }
 
+    migrate_file() {
+      local target="$1" tmp
+      shift
+      [ -f "$target" ] && [ ! -L "$target" ] || return 0
+      tmp="$(mktemp "$target.XXXXXX")"
+      if "$@" "$target" > "$tmp" \
+        && chmod --reference="$target" "$tmp" && mv -T "$tmp" "$target"; then
+        :
+      else
+        rm -f "$tmp"
+        return 1
+      fi
+    }
+
     seed_outputs() {
       local target="$config_home/niri/dms/outputs.kdl"
       local legacy="$config_home/niri/monitors.kdl" resolved tmp
@@ -138,25 +154,11 @@ let
     # conservando el resto de los archivos que edita la GUI de DMS.
     migration="$state_home/dms/migrations/alacritty-v1"
     if [ ! -e "$migration" ]; then
-      migrate_terminal_file() {
-        local target="$1" tmp
-        shift
-        [ -f "$target" ] && [ ! -L "$target" ] || return 0
-        tmp="$(mktemp "$target.XXXXXX")"
-        if ${pkgs.gnused}/bin/sed "$@" "$target" > "$tmp" \
-          && chmod --reference="$target" "$tmp" && mv -T "$tmp" "$target"; then
-          :
-        else
-          rm -f "$tmp"
-          return 1
-        fi
-      }
-
-      migrate_terminal_file "$config_home/niri/dms/binds.kdl" \
+      migrate_file "$config_home/niri/dms/binds.kdl" ${pkgs.gnused}/bin/sed \
         -e 's/spawn "gapplication" "launch" "com.mitchellh.ghostty";/spawn "alacritty";/' \
         -e '\|^    // Por activación D-Bus contra el daemon de Ghostty: lanzar el binario$|d' \
         -e '\|^    // directo tarda ~900 ms en abrir la ventana, así tarda ~120 ms\.$|d'
-      migrate_terminal_file "$config_home/niri/dms/windowrules.kdl" \
+      migrate_file "$config_home/niri/dms/windowrules.kdl" ${pkgs.gnused}/bin/sed \
         -e 's/com\\\\\.mitchellh\\\\\.ghostty/Alacritty/g' \
         -e 's/com\\\.mitchellh\\\.ghostty/Alacritty/g'
 
@@ -192,6 +194,22 @@ let
         rm -f "$tmp"
         exit 1
       fi
+    fi
+
+    migration="$state_home/dms/migrations/dux-icons-and-print-v1"
+    if [ ! -e "$migration" ]; then
+      for gtk in gtk-3.0 gtk-4.0; do
+        migrate_file "$config_home/$gtk/settings.ini" ${pkgs.gnused}/bin/sed \
+          '/^gtk-icon-theme-name=Papirus-Dark-Accent$/d'
+      done
+      migrate_file "$config_home/qtengine/config.json" ${pkgs.jq}/bin/jq \
+        'if .theme.iconTheme == "Papirus-Dark-Accent" then del(.theme.iconTheme) else . end'
+      migrate_file "$config_home/dms/settings.json" ${pkgs.jq}/bin/jq \
+        'del(.iconTheme) | .iconThemeDark = "dux-icons" | .iconThemeLight = "dux-icons"'
+      migrate_file "$config_home/niri/dms/binds.kdl" ${pkgs.gnused}/bin/sed \
+        's/^    Print { screenshot; }$/    Print repeat=false { spawn "dms" "screenshot" "draw"; }/'
+      mkdir -p "$(dirname "$migration")"
+      touch "$migration"
     fi
 
   '';
