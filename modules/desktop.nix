@@ -19,7 +19,6 @@ let
   dmsGreeterStart = pkgs.writeShellScriptBin "dms-greeter-start-with-cursor" ''
     export PATH="$PATH:${
       lib.makeBinPath [
-        dmsGreeterCfg.quickshell.package
         pkgs.glib # gdbus: lo usa el greeter para fprintd y portales
         config.programs.${dmsGreeterCfg.compositor.name}.package
       ]

@@ -3,7 +3,7 @@
   # Usar systemd-boot como menú de arranque
   boot.loader.systemd-boot = {
     enable = true;
-    configurationLimit = 3;
+    configurationLimit = 6;
   };
   boot.loader.efi.canTouchEfiVariables = true;
 
