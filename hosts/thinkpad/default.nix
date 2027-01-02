@@ -12,7 +12,6 @@
     office = true;
     virtualization = false;
     localsend = true;
-    networkLab = true;
     printing = true;
     hyperframes = true;
     gaming = {

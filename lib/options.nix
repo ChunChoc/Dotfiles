@@ -11,7 +11,6 @@
     office = lib.mkEnableOption "apps de oficina y documentos";
     virtualization = lib.mkEnableOption "máquinas virtuales con KVM/QEMU";
     localsend = lib.mkEnableOption "LocalSend con permiso temporal de red";
-    networkLab = lib.mkEnableOption "laboratorio de redes (Cisco Packet Tracer)";
     printing = lib.mkEnableOption "impresión por CUPS (Canon PIXMA G2170 por USB)";
     hyperframes = lib.mkEnableOption "HyperFrames: videos desde HTML (CLI + skills para agentes)";
 

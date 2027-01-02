@@ -198,16 +198,23 @@ let
 
     migration="$state_home/dms/migrations/dux-icons-and-print-v1"
     if [ ! -e "$migration" ]; then
-      for gtk in gtk-3.0 gtk-4.0; do
-        migrate_file "$config_home/$gtk/settings.ini" ${pkgs.gnused}/bin/sed \
-          '/^gtk-icon-theme-name=Papirus-Dark-Accent$/d'
-      done
-      migrate_file "$config_home/qtengine/config.json" ${pkgs.jq}/bin/jq \
-        'if .theme.iconTheme == "Papirus-Dark-Accent" then del(.theme.iconTheme) else . end'
-      migrate_file "$config_home/dms/settings.json" ${pkgs.jq}/bin/jq \
-        'del(.iconTheme) | .iconThemeDark = "dux-icons" | .iconThemeLight = "dux-icons"'
       migrate_file "$config_home/niri/dms/binds.kdl" ${pkgs.gnused}/bin/sed \
         's/^    Print { screenshot; }$/    Print repeat=false { spawn "dms" "screenshot" "draw"; }/'
+      mkdir -p "$(dirname "$migration")"
+      touch "$migration"
+    fi
+
+    migration="$state_home/dms/migrations/papirus-icons-v1"
+    if [ ! -e "$migration" ]; then
+      for gtk in gtk-3.0 gtk-4.0; do
+        migrate_file "$config_home/$gtk/settings.ini" ${pkgs.gnused}/bin/sed \
+          -e '/^gtk-icon-theme-name=/d' \
+          -e '$a gtk-icon-theme-name=Papirus-Dark-Accent'
+      done
+      migrate_file "$config_home/qtengine/config.json" ${pkgs.jq}/bin/jq \
+        '.theme.iconTheme = "Papirus-Dark-Accent"'
+      migrate_file "$config_home/dms/settings.json" ${pkgs.jq}/bin/jq \
+        'del(.iconTheme) | .iconThemeDark = "Papirus-Dark-Accent" | .iconThemeLight = "Papirus-Dark-Accent"'
       mkdir -p "$(dirname "$migration")"
       touch "$migration"
     fi

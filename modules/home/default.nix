@@ -5,7 +5,6 @@
     ./theme.nix
     ./packages.nix
     ./localsend.nix
-    ./network-lab.nix
     ./prism.nix
     ./virtualization.nix
     ./programs/fish.nix

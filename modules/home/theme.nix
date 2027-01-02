@@ -39,11 +39,7 @@ in
 
   # DMS crea sus copias editables de adw-gtk3 y actualiza los colores nativos.
   # No fijar gtk-theme ni color-scheme: esas preferencias pertenecen a DMS.
-  home.packages = [
-    pkgs.adw-gtk3
-    pkgs.adwaita-icon-theme # Iconos de interfaz que Dux Icons no dibuja.
-    (pkgs.callPackage ../../pkgs/dux-icons { })
-  ];
+  home.packages = [ pkgs.adw-gtk3 ];
 
   qt = {
     enable = true;
@@ -63,9 +59,16 @@ in
     size = 24;
   };
 
-  # Tipografía declarativa; iconos, paleta y modo claro/oscuro de DMS.
+  # Tipografía/iconos declarativos; paleta y modo claro/oscuro de DMS.
   gtk = {
     enable = true;
+    iconTheme = {
+      name = "Papirus-Dark-Accent";
+      package = pkgs.catppuccin-papirus-folders.override {
+        flavor = "mocha";
+        accent = "mauve";
+      };
+    };
     # La fuente de la INTERFAZ de las apps GTK: menús, botones, etiquetas y
     # sobre todo los diálogos de abrir/guardar. Es la misma que usa DMS
     # (settings.json, "fontFamily"), así que el diálogo de guardar de Brave y la
